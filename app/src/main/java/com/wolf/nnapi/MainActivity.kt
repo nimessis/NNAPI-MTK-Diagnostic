@@ -1,6 +1,9 @@
 package com.wolf.nnapi
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.*
@@ -48,11 +51,21 @@ class MainActivity : Activity() {
             }
         }
 
+        val copyButton = Button(this).apply {
+            text = "Скопировать весь результат"
+            setOnClickListener {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("NNAPI diagnostic", output.text.toString()))
+                Toast.makeText(this@MainActivity, "Весь текст скопирован", Toast.LENGTH_SHORT).show()
+            }
+        }
+
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(title)
             addView(nnapiButton)
             addView(halButton)
+            addView(copyButton)
             addView(output)
         }
         setContentView(ScrollView(this).apply { addView(col) })
