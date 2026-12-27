@@ -8,4 +8,5 @@ add_library(nnapi_probe SHARED
 
 find_library(log-lib log)
 find_library(nnapi-lib neuralnetworks)
-target_link_libraries(nnapi_probe ${nnapi-lib} ${log-lib})
+find_library(vulkan-lib vulkan)
+target_link_libraries(nnapi_probe ${nnapi-lib} ${vulkan-lib} ${log-lib})

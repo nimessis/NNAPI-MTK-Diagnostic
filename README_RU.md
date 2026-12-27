@@ -1,21 +1,11 @@
-# NNAPI MTK Diagnostic
+# NNAPI MTK Diagnostic 1.3
 
-Минимальное Android-приложение для перечисления NNAPI-устройств и проверки реального выполнения небольшой FP32-модели. Архитектура arm64-v8a, Android API 29+.
+Full device readiness diagnostics for Redmi Note 13 Pro 4G / MediaTek MT6789-class Android devices.
 
-## Что проверяет тест
+- NNAPI device enumeration and real model execution.
+- Vendor HAL, NeuroPilot, VINTF, service registry and vendor library visibility checks.
+- Vulkan physical-device enumeration, GPU name/API/driver, queue families and compute-queue exposure.
+- Android MediaCodec hardware video encoder/decoder enumeration for AVC, HEVC, VP9 and AV1, including 1080p30 and 4K30 capability checks.
+- Device/SoC/Android/ABI report.
 
-- Перечисляет NNAPI-устройства, показывает их имена и типы.
-- Собирает RELU FP32 модель с входом [1, 256].
-- Компилирует модель отдельно под каждое найденное NNAPI-устройство.
-- Делает 5 прогревочных и 300 измеряемых инференсов на backend.
-- Создаёт отдельный `ANeuralNetworksExecution` для каждого инференса. Объект NNAPI execution по умолчанию одноразовый; повторное использование после `compute` может вызвать `ANEURALNETWORKS_BAD_STATE`.
-- Проверяет результат на каждом шаге и показывает среднее/медианное время.
-- Отдельно указывает обнаружение и успешное выполнение на GPU и ACCELERATOR.
-
-## Ограничения
-
-Успех NNAPI CPU/reference не доказывает работу MediaTek APU. Для подтверждения аппаратного ускорения нужен успешный запуск модели на обнаруженном ACCELERATOR устройстве. Маленький тест не оценивает генерацию видео, длительную тепловую нагрузку или запуск большой модели.
-
-Иконка использует adaptive foreground с прозрачным фоном. Android Launcher всё равно применяет выбранную системой форму маски.
-
-GitHub Actions собирает arm64 APK автоматически после push в `main`.
+Important: the app does not force-enable a vendor APU. If the OEM firmware does not register a usable NNAPI/Neuron driver, only the OEM firmware or an officially supported vendor runtime can expose it. A Vulkan compute queue is a separate GPU path and must not be mislabeled as NPU/APU inference.
