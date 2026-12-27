@@ -57,7 +57,7 @@ class MainActivity : Activity() {
             setOnClickListener {
                 isEnabled = false
                 text = "Выполняется тест…"
-                output.text = "Запуск NNAPI SOFTMAX FP32 [1,256].\nНе закрывай приложение до завершения."
+                output.text = "Запуск NNAPI RELU FP32 [1,256].\nНе закрывай приложение до завершения."
                 Thread {
                     val result = try {
                         runNnapiBenchmark()

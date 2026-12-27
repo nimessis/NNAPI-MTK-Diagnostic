@@ -37,13 +37,52 @@ double median(std::vector<double> values) {
     return values[values.size() / 2];
 }
 
+bool runOneInference(ANeuralNetworksCompilation* compilation,
+                     const std::vector<float>& input,
+                     std::vector<float>& output,
+                     const char* computeStage,
+                     double* computeUs,
+                     std::ostringstream& out) {
+    // NNAPI executions are one-shot by default: create and free one per compute.
+    ANeuralNetworksExecution* execution = nullptr;
+    if (!check(ANeuralNetworksExecution_create(compilation, &execution),
+               "Execution_create", out)) {
+        return false;
+    }
+
+    bool configured = check(
+        ANeuralNetworksExecution_setInput(execution, 0, nullptr, input.data(),
+                                          input.size() * sizeof(float)),
+        "setInput", out);
+    if (configured) {
+        configured = check(
+            ANeuralNetworksExecution_setOutput(execution, 0, nullptr, output.data(),
+                                               output.size() * sizeof(float)),
+            "setOutput", out);
+    }
+    if (!configured) {
+        ANeuralNetworksExecution_free(execution);
+        return false;
+    }
+
+    const auto start = Clock::now();
+    const int result = ANeuralNetworksExecution_compute(execution);
+    const auto end = Clock::now();
+    ANeuralNetworksExecution_free(execution);
+
+    if (!check(result, computeStage, out)) return false;
+    if (computeUs != nullptr) {
+        *computeUs = std::chrono::duration<double, std::micro>(end - start).count();
+    }
+    return true;
+}
+
 bool runOnDevice(const ANeuralNetworksDevice* device, const char* name,
                  int32_t type, const std::vector<float>& input,
                  std::ostringstream& out) {
     out << "\n[" << name << " | " << typeName(type) << "]\n";
     ANeuralNetworksModel* model = nullptr;
     ANeuralNetworksCompilation* compilation = nullptr;
-    ANeuralNetworksExecution* execution = nullptr;
     bool passed = false;
 
     do {
@@ -77,22 +116,19 @@ bool runOnDevice(const ANeuralNetworksDevice* device, const char* name,
             << std::chrono::duration<double, std::milli>(Clock::now() - compileStart).count()
             << " ms\n";
 
-        if (!check(ANeuralNetworksExecution_create(compilation, &execution), "Execution_create", out)) break;
-
         std::vector<float> output(kWidth, -999.0f);
-        if (!check(ANeuralNetworksExecution_setInput(execution, 0, nullptr, input.data(),
-                    input.size() * sizeof(float)), "setInput", out)) break;
-        if (!check(ANeuralNetworksExecution_setOutput(execution, 0, nullptr, output.data(),
-                    output.size() * sizeof(float)), "setOutput", out)) break;
+        out << "Execution mode: fresh execution object for every inference\\n";
 
         bool warmupOk = true;
         for (int i = 0; i < 5; ++i) {
-            if (!check(ANeuralNetworksExecution_compute(execution), "warmup compute", out)) {
+            if (!runOneInference(compilation, input, output,
+                                 "warmup compute", nullptr, out)) {
                 warmupOk = false;
                 break;
             }
         }
         if (!warmupOk) break;
+        out << "Warmup: 5 successful inferences\\n";
 
         std::vector<float> expected(kWidth);
         cpuRelu(input, expected);
@@ -113,11 +149,13 @@ bool runOnDevice(const ANeuralNetworksDevice* device, const char* name,
         samples.reserve(kIterations);
         bool timedOk = true;
         for (int i = 0; i < kIterations; ++i) {
-            auto start = Clock::now();
-            int result = ANeuralNetworksExecution_compute(execution);
-            auto end = Clock::now();
-            if (!check(result, "timed compute", out)) { timedOk = false; break; }
-            samples.push_back(std::chrono::duration<double, std::micro>(end - start).count());
+            double elapsedUs = 0.0;
+            if (!runOneInference(compilation, input, output,
+                                 "timed compute", &elapsedUs, out)) {
+                timedOk = false;
+                break;
+            }
+            samples.push_back(elapsedUs);
         }
         if (!timedOk || samples.size() != kIterations) break;
 
@@ -131,7 +169,6 @@ bool runOnDevice(const ANeuralNetworksDevice* device, const char* name,
         passed = true;
     } while (false);
 
-    if (execution) ANeuralNetworksExecution_free(execution);
     if (compilation) ANeuralNetworksCompilation_free(compilation);
     if (model) ANeuralNetworksModel_free(model);
     return passed;
