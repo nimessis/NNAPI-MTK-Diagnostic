@@ -12,6 +12,7 @@ import java.io.File
 class MainActivity : Activity() {
     private lateinit var output: TextView
     private external fun queryNnapi(): String
+    private external fun runNnapiBenchmark(): String
 
     companion object {
         init { System.loadLibrary("nnapi_probe") }
@@ -51,6 +52,27 @@ class MainActivity : Activity() {
             }
         }
 
+        val benchmarkButton = Button(this).apply {
+            text = "Запустить тест реального инференса"
+            setOnClickListener {
+                isEnabled = false
+                text = "Выполняется тест…"
+                output.text = "Запуск NNAPI SOFTMAX FP32 [1,256].\nНе закрывай приложение до завершения."
+                Thread {
+                    val result = try {
+                        runNnapiBenchmark()
+                    } catch (t: Throwable) {
+                        "Ошибка теста инференса: ${t.javaClass.simpleName}: ${t.message}"
+                    }
+                    runOnUiThread {
+                        output.text = result
+                        isEnabled = true
+                        text = "Запустить тест реального инференса"
+                    }
+                }.start()
+            }
+        }
+
         val copyButton = Button(this).apply {
             text = "Скопировать весь результат"
             setOnClickListener {
@@ -65,6 +87,7 @@ class MainActivity : Activity() {
             addView(title)
             addView(nnapiButton)
             addView(halButton)
+            addView(benchmarkButton)
             addView(copyButton)
             addView(output)
         }
