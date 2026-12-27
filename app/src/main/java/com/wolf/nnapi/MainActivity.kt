@@ -117,6 +117,51 @@ class MainActivity : Activity() {
         }
         if (matched == 0) out.append("No matching HAL declarations readable by this app.\n")
 
+        out.append("\n[Vendor VINTF directory access]\n")
+        for (path in listOf(
+            "/vendor/etc/vintf/manifest.xml",
+            "/vendor/etc/vintf/manifest",
+            "/odm/etc/vintf/manifest.xml",
+            "/vendor/etc/vintf/manifest"
+        )) {
+            val file = File(path)
+            out.append(path).append(" exists=").append(file.exists())
+                .append(" readable=").append(file.canRead())
+                .append(" directory=").append(file.isDirectory).append('\n')
+            if (file.isDirectory && file.canRead()) {
+                try {
+                    file.listFiles()?.take(40)?.forEach { child ->
+                        out.append("  ").append(child.name)
+                            .append(" readable=").append(child.canRead()).append('\n')
+                    }
+                } catch (_: Throwable) {}
+            }
+        }
+
+        out.append("\n[Android service registry visibility]\n")
+        for (command in listOf(
+            listOf("/system/bin/service", "list"),
+            listOf("/system/bin/dumpsys", "-l")
+        )) {
+            out.append("$ ").append(command.joinToString(" ")).append('\n')
+            try {
+                val process = ProcessBuilder(command).redirectErrorStream(true).start()
+                val lines = process.inputStream.bufferedReader().use { it.readLines() }
+                val exitCode = process.waitFor()
+                val relevant = lines.filter {
+                    val s = it.lowercase()
+                    s.contains("neuron") || s.contains("apu") ||
+                        s.contains("neural") || s.contains("mediatek")
+                }
+                out.append("exit=").append(exitCode).append('\n')
+                if (relevant.isEmpty()) out.append("No matching service names visible (or command output restricted).\n")
+                else relevant.take(80).forEach { out.append(it).append('\n') }
+            } catch (t: Throwable) {
+                out.append("Command unavailable: ").append(t.javaClass.simpleName)
+                    .append(": ").append(t.message).append('\n')
+            }
+        }
+
         out.append("\n[Vendor library visibility]\n")
         val libs = listOf(
             "/vendor/lib64/libneuralnetworks_sl_driver_mtk_prebuilt.so",
