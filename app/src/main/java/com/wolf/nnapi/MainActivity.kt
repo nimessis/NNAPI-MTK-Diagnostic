@@ -60,9 +60,9 @@ class MainActivity : Activity() {
 
     private fun inspectVendorNeuralStack(): String {
         val out = StringBuilder()
-        out.append("MediaTek HAL / NeuroPilot diagnostic\\n\\n")
+        out.append("MediaTek HAL / NeuroPilot diagnostic\n\n")
 
-        out.append("[Relevant system properties]\\n")
+        out.append("[Relevant system properties]\n")
         try {
             val process = ProcessBuilder("/system/bin/getprop").redirectErrorStream(true).start()
             val lines = process.inputStream.bufferedReader().use { it.readLines() }
@@ -73,13 +73,13 @@ class MainActivity : Activity() {
                     s.contains("neuron") || s.contains("apusys") ||
                     s.contains("mediatek") && (s.contains("apu") || s.contains("ai"))
             }
-            if (relevant.isEmpty()) out.append("No matching properties visible to this app.\\n")
-            else relevant.forEach { out.append(it).append('\\n') }
+            if (relevant.isEmpty()) out.append("No matching properties visible to this app.\n")
+            else relevant.forEach { out.append(it).append('\n') }
         } catch (t: Throwable) {
-            out.append("getprop unavailable: ${t.javaClass.simpleName}: ${t.message}\\n")
+            out.append("getprop unavailable: ${t.javaClass.simpleName}: ${t.message}\n")
         }
 
-        out.append("\\n[VINTF manifest files]\\n")
+        out.append("\n[VINTF manifest files]\n")
         val roots = listOf(
             File("/vendor/etc/vintf"),
             File("/odm/etc/vintf"),
@@ -88,7 +88,7 @@ class MainActivity : Activity() {
         var matched = 0
         for (root in roots) {
             if (!root.exists()) {
-                out.append(root.path).append(": absent or not visible\\n")
+                out.append(root.path).append(": absent or not visible\n")
                 continue
             }
             val candidates = mutableListOf<File>()
@@ -105,7 +105,7 @@ class MainActivity : Activity() {
                             if (s.contains("neuralnetworks") || s.contains("apuware") ||
                                 s.contains("neuropilot") || s.contains("neuronservice")) {
                                 out.append(file.path).append(":").append(index + 1)
-                                    .append(": ").append(line.trim()).append('\\n')
+                                    .append(": ").append(line.trim()).append('\n')
                                 matched++
                             }
                         }
@@ -115,9 +115,9 @@ class MainActivity : Activity() {
                 }
             }
         }
-        if (matched == 0) out.append("No matching HAL declarations readable by this app.\\n")
+        if (matched == 0) out.append("No matching HAL declarations readable by this app.\n")
 
-        out.append("\\n[Vendor library visibility]\\n")
+        out.append("\n[Vendor library visibility]\n")
         val libs = listOf(
             "/vendor/lib64/libneuralnetworks_sl_driver_mtk_prebuilt.so",
             "/vendor/lib64/libapusys.so",
@@ -128,10 +128,10 @@ class MainActivity : Activity() {
         for (path in libs) {
             val file = File(path)
             out.append(path).append(" exists=").append(file.exists())
-                .append(" readable=").append(file.canRead()).append('\\n')
+                .append(" readable=").append(file.canRead()).append('\n')
         }
 
-        out.append("\\nImportant: file presence does not mean the HAL is registered or usable by apps.")
+        out.append("\nImportant: file presence does not mean the HAL is registered or usable by apps.")
         return out.toString()
     }
 }
